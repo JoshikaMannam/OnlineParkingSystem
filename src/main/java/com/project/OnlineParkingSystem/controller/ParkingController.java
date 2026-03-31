@@ -1,27 +1,37 @@
 package com.project.OnlineParkingSystem.controller;
 
+import com.project.OnlineParkingSystem.model.ParkingSlot;
+import com.project.OnlineParkingSystem.service.ParkingService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.*;
+
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RestController;
-
-import com.project.OnlineParkingSystem.model.ParkingSlot;
-import com.project.OnlineParkingSystem.repository.ParkingRepository;
-
 @RestController
+@RequestMapping("/parking")
 public class ParkingController {
 
     @Autowired
-    private ParkingRepository parkingRepository;
+    private ParkingService service;
 
-    @GetMapping("/")
-    public String home() {
-        return "Online Parking System Backend is Running";
+    @PostMapping("/slot")
+    public ParkingSlot createSlot(@RequestBody ParkingSlot slot) {
+        return service.saveSlot(slot);
     }
 
     @GetMapping("/slots")
-    public List<ParkingSlot> getAllSlots() {
-        return parkingRepository.findAll();
+    public List<ParkingSlot> getAll() {
+        return service.getAllSlots();
     }
+
+    @GetMapping("/available")
+    public List<ParkingSlot> available() {
+        return service.getAvailableSlots();
+    }
+
+    @GetMapping("/occupied")
+    public List<ParkingSlot> occupied() {
+        return service.getOccupiedSlots();
+    }
+
 }
