@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Parking Management System</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Space+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'DM Sans', sans-serif; }
+    .mono { font-family: 'Space Mono', monospace; }
+
+    /* Role selector bubbles */
+    .role-bubble {
+      width: 180px; height: 180px;
+      border-radius: 50%;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      cursor: pointer;
+      transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+      border: 3px solid transparent;
+      position: relative;
+      overflow: hidden;
+    }
+    .role-bubble::before {
+      content: '';
+      position: absolute; inset: 0;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.15), transparent);
+    }
+    .role-bubble:hover {
+      transform: scale(1.08);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+    .role-bubble.selected {
+      border-color: #fff;
+      transform: scale(1.1);
+      box-shadow: 0 0 0 4px rgba(255,255,255,0.3), 0 20px 60px rgba(0,0,0,0.3);
+    }
+
+    /* Sidebar */
+    .sidebar-item {
+      padding: 12px 20px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex; align-items: center; gap: 12px;
+      font-weight: 500;
+      color: #94a3b8;
+    }
+    .sidebar-item:hover { background: rgba(255,255,255,0.06); color: #e2e8f0; }
+    .sidebar-item.active { background: #2563eb; color: #fff; }
+
+    /* Parking slot */
+    .parking-slot {
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 600;
+      cursor: default;
+      transition: all 0.2s;
+      border: 2px solid rgba(255,255,255,0.08);
+    }
+    .slot-available { background: #16a34a; color: #fff; }
+    .slot-occupied { background: #dc2626; color: #fff; }
+    .slot-unavailable { background: #525252; color: #9ca3af; border-style: dashed; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 24px; right: 24px;
+      padding: 14px 24px; border-radius: 12px;
+      background: #1e293b; color: #e2e8f0;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+      z-index: 1000;
+      animation: slideUp 0.3s ease-out;
+      display: flex; align-items: center; gap: 10px;
+    }
+    @keyframes slideUp { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+
+    .card {
+      background: #1e293b;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    input, select, textarea {
+      background: #0f172a;
+      border: 1px solid rgba(255,255,255,0.1);
+      color: #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: #2563eb;
+    }
+
+    .btn-primary {
+      background: #2563eb; color: #fff;
+      padding: 10px 24px; border-radius: 10px;
+      font-weight: 600; cursor: pointer;
+      transition: all 0.2s; border: none;
+    }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-secondary {
+      background: rgba(255,255,255,0.08); color: #cbd5e1;
+      padding: 10px 24px; border-radius: 10px;
+      font-weight: 600; cursor: pointer;
+      transition: all 0.2s; border: 1px solid rgba(255,255,255,0.1);
+    }
+    .btn-secondary:hover { background: rgba(255,255,255,0.12); }
+
+    .legend-dot { width: 14px; height: 14px; border-radius: 4px; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full bg-[#0b1120] text-slate-200 overflow-auto"><!-- LOGIN SCREEN -->
+  <div id="loginScreen" class="h-full flex flex-col items-center justify-center px-4" style="animation: fadeIn 0.5s ease-out">
+   <div class="text-center mb-12">
+    <div class="flex items-center justify-center gap-3 mb-4">
+     <div class="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center"><i data-lucide="car" class="w-7 h-7 text-white"></i>
+     </div>
+     <h1 id="loginTitle" class="text-3xl font-bold tracking-tight text-white">Parking Management System</h1>
+    </div>
+    <p class="text-slate-400 text-lg">Select your role to continue</p>
+   </div>
+   <div class="flex gap-10 flex-wrap justify-center">
+    <div class="role-bubble bg-gradient-to-br from-blue-600 to-blue-800" id="bubbleAdmin" onclick="selectRole('admin')"><i data-lucide="shield" class="w-10 h-10 text-white mb-2" style="position:relative;z-index:1"></i> <span class="text-white font-bold text-lg" style="position:relative;z-index:1">Administrator</span>
+    </div>
+    <div class="role-bubble bg-gradient-to-br from-emerald-600 to-emerald-800" id="bubbleStaff" onclick="selectRole('staff')"><i data-lucide="user" class="w-10 h-10 text-white mb-2" style="position:relative;z-index:1"></i> <span class="text-white font-bold text-lg" style="position:relative;z-index:1">Staff</span>
+    </div>
+   </div><button id="loginBtn" class="btn-primary mt-10 px-10 py-3 text-lg opacity-40 pointer-events-none transition-all" onclick="enterDashboard()"> Enter Dashboard </button>
+  </div><!-- DASHBOARD SCREEN -->
+  <div id="dashboardScreen" class="h-full hidden" style="display:none;">
+   <div class="flex h-full"><!-- Sidebar -->
+    <aside class="w-64 min-w-[256px] bg-[#0f172a] border-r border-white/5 flex flex-col p-5" style="height:100%;">
+     <div class="flex items-center gap-3 mb-8 px-2">
+      <div class="w-9 h-9 bg-blue-600 rounded-lg flex items-center justify-center"><i data-lucide="car" class="w-5 h-5 text-white"></i>
+      </div><span id="sidebarTitle" class="font-bold text-white">ParkSys</span>
+     </div>
+     <div id="roleTag" class="mb-6 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider text-center"></div>
+     <nav id="sidebarNav" class="flex flex-col gap-1 flex-1"></nav>
+     <div class="mt-auto pt-4 border-t border-white/5">
+      <div class="sidebar-item" onclick="logout()"><i data-lucide="log-out" class="w-5 h-5"></i> <span>Logout</span>
+      </div>
+     </div>
+    </aside><!-- Main content -->
+    <main id="mainContent" class="flex-1 overflow-auto p-8"></main>
+   </div>
+  </div><!-- Toast container -->
+  <div id="toastContainer"></div>
+  <script>
+  // ========== STATE ==========
+  let currentRole = null;
+  let selectedRole = null;
+  let parkingLots = [];
+  let securityPersonnel = [];
+  let currentView = null;
+
+  // Generate sample security data
+  function generateSecurityData() {
+    const names = ['James Carter','Maria Lopez','Anil Patel','Sarah Kim','David Osei','Fatima Al-Rashid','Chen Wei','Rosa Martinez','Kwame Asante','Emily Nguyen'];
+    const shifts = ['06:00 - 14:00','14:00 - 22:00','22:00 - 06:00'];
+    securityPersonnel = names.map((name, i) => ({
+      id: i + 1,
+      name,
+      shift: shifts[i % 3],
+      active: i < 7,
+      assignedLot: parkingLots.length > 0 ? parkingLots[i % parkingLots.length].name : 'Unassigned'
+    }));
+  }
+
+  // ========== ROLE SELECTION ==========
+  function selectRole(role) {
+    selectedRole = role;
+    document.getElementById('bubbleAdmin').classList.toggle('selected', role === 'admin');
+    document.getElementById('bubbleStaff').classList.toggle('selected', role === 'staff');
+    const btn = document.getElementById('loginBtn');
+    btn.classList.remove('opacity-40','pointer-events-none');
+  }
+
+  function enterDashboard() {
+    if (!selectedRole) return;
+    currentRole = selectedRole;
+    document.getElementById('loginScreen').style.display = 'none';
+    const dash = document.getElementById('dashboardScreen');
+    dash.style.display = 'block';
+    dash.classList.remove('hidden');
+    buildSidebar();
+    // Auto-navigate to first item
+    if (currentRole === 'admin') navigateTo('addLot');
+    else navigateTo('viewLot');
+  }
+
+  function logout() {
+    currentRole = null; selectedRole = null; currentView = null;
+    document.getElementById('dashboardScreen').style.display = 'none';
+    document.getElementById('loginScreen').style.display = 'flex';
+    document.getElementById('bubbleAdmin').classList.remove('selected');
+    document.getElementById('bubbleStaff').classList.remove('selected');
+    const btn = document.getElementById('loginBtn');
+    btn.classList.add('opacity-40','pointer-events-none');
+  }
+
+  // ========== SIDEBAR ==========
+  const menuItems = {
+    admin: [
+      { id:'addLot', icon:'plus-square', label:'Add Parking Lot' },
+      { id:'adjustLot', icon:'settings', label:'Adjust Parking Lot' },
+      { id:'viewLot', icon:'layout-grid', label:'View Parking Lot' },
+      { id:'viewSecurity', icon:'shield-check', label:'View Security Detail' },
+    ],
+    staff: [
+      { id:'viewLot', icon:'layout-grid', label:'View Parking Lot' },
+      { id:'viewSecurity', icon:'shield-check', label:'View Security Detail' },
+    ]
+  };
+
+  function buildSidebar() {
+    const nav = document.getElementById('sidebarNav');
+    const tag = document.getElementById('roleTag');
+    nav.innerHTML = '';
+    if (currentRole === 'admin') {
+      tag.textContent = 'Administrator';
+      tag.className = 'mb-6 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider text-center bg-blue-600/20 text-blue-400';
+    } else {
+      tag.textContent = 'Staff';
+      tag.className = 'mb-6 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider text-center bg-emerald-600/20 text-emerald-400';
+    }
+    menuItems[currentRole].forEach(item => {
+      const div = document.createElement('div');
+      div.className = 'sidebar-item';
+      div.dataset.nav = item.id;
+      div.innerHTML = `<i data-lucide="${item.icon}" class="w-5 h-5"></i><span>${item.label}</span>`;
+      div.onclick = () => navigateTo(item.id);
+      nav.appendChild(div);
+    });
+    lucide.createIcons();
+  }
+
+  function navigateTo(view) {
+    currentView = view;
+    document.querySelectorAll('.sidebar-item[data-nav]').forEach(el => {
+      el.classList.toggle('active', el.dataset.nav === view);
+    });
+    const main = document.getElementById('mainContent');
+    main.style.animation = 'fadeIn 0.3s ease-out';
+    if (view === 'addLot') renderAddLot();
+    else if (view === 'adjustLot') renderAdjustLot();
+    else if (view === 'viewLot') renderViewLot();
+    else if (view === 'viewSecurity') renderViewSecurity();
+  }
+
+  // ========== ADD PARKING LOT ==========
+  function renderAddLot() {
+    const main = document.getElementById('mainContent');
+    main.innerHTML = `
+      <h2 class="text-2xl font-bold text-white mb-1">Add Parking Lot</h2>
+      <p class="text-slate-400 mb-8">Configure a new parking area with dimensions and security staff</p>
+      <div class="card p-8 max-w-xl">
+        <form id="addLotForm" class="flex flex-col gap-5" onsubmit="handleAddLot(event)">
+          <div>
+            <label for="lotName" class="block text-sm font-medium text-slate-300 mb-2">Lot Name</label>
+            <input id="lotName" type="text" placeholder="e.g. Lot A - North Wing" class="w-full" required>
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label for="lotRows" class="block text-sm font-medium text-slate-300 mb-2">Rows</label>
+              <input id="lotRows" type="number" min="1" max="30" placeholder="e.g. 5" class="w-full" required>
+            </div>
+            <div>
+              <label for="lotCols" class="block text-sm font-medium text-slate-300 mb-2">Columns</label>
+              <input id="lotCols" type="number" min="1" max="30" placeholder="e.g. 10" class="w-full" required>
+            </div>
+          </div>
+          <div>
+            <label for="lotSecurity" class="block text-sm font-medium text-slate-300 mb-2">Security Personnel Count</label>
+            <input id="lotSecurity" type="number" min="0" max="50" placeholder="e.g. 3" class="w-full" required>
+          </div>
+          <div class="flex gap-3 mt-2">
+            <button type="submit" class="btn-primary flex items-center gap-2"><i data-lucide="plus" class="w-4 h-4"></i> Create Lot</button>
+          </div>
+        </form>
+      </div>
+      ${parkingLots.length ? `
+      <h3 class="text-lg font-semibold text-white mt-10 mb-4">Existing Lots</h3>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        ${parkingLots.map((lot,i) => `
+          <div class="card p-5">
+            <div class="flex justify-between items-start mb-3">
+              <h4 class="font-bold text-white">${lot.name}</h4>
+              <span class="mono text-xs text-slate-400">${lot.rows}×${lot.cols}</span>
+            </div>
+            <div class="text-sm text-slate-400">${lot.rows * lot.cols} slots · ${lot.security} guards</div>
+            <div class="mt-3 flex gap-2 text-xs">
+              <span class="px-2 py-1 rounded bg-green-600/20 text-green-400">${lot.slots.filter(s=>s==='available').length} open</span>
+              <span class="px-2 py-1 rounded bg-red-600/20 text-red-400">${lot.slots.filter(s=>s==='occupied').length} occupied</span>
+            </div>
+          </div>
+        `).join('')}
+      </div>` : ''}
+    `;
+    lucide.createIcons();
+  }
+
+  function handleAddLot(e) {
+    e.preventDefault();
+    const name = document.getElementById('lotName').value.trim();
+    const rows = parseInt(document.getElementById('lotRows').value);
+    const cols = parseInt(document.getElementById('lotCols').value);
+    const security = parseInt(document.getElementById('lotSecurity').value);
+    if (!name || !rows || !cols) return;
+    const total = rows * cols;
+    // Randomly occupy ~30% of slots for demo
+    const slots = Array.from({length: total}, () => Math.random() < 0.3 ? 'occupied' : 'available');
+    parkingLots.push({ name, rows, cols, security, slots });
+    generateSecurityData();
+    showToast(`"${name}" created with ${total} slots`);
+    renderAddLot();
+  }
+
+  // ========== ADJUST PARKING LOT ==========
+  function renderAdjustLot() {
+    const main = document.getElementById('mainContent');
+    if (!parkingLots.length) {
+      main.innerHTML = `
+        <h2 class="text-2xl font-bold text-white mb-1">Adjust Parking Lot</h2>
+        <p class="text-slate-400 mb-8">Modify slot availability in existing lots</p>
+        <div class="card p-8 text-center">
+          <i data-lucide="info" class="w-12 h-12 text-slate-500 mx-auto mb-4"></i>
+          <p class="text-slate-400">No parking lots created yet. Add one first.</p>
+        </div>`;
+      lucide.createIcons();
+      return;
+    }
+    main.innerHTML = `
+      <h2 class="text-2xl font-bold text-white mb-1">Adjust Parking Lot</h2>
+      <p class="text-slate-400 mb-8">Mark slots as unavailable or revert them back</p>
+      <div class="card p-6 max-w-3xl mb-6">
+        <div class="flex flex-wrap gap-4 items-end">
+          <div class="flex-1 min-w-[200px]">
+            <label for="adjustSelect" class="block text-sm font-medium text-slate-300 mb-2">Select Lot</label>
+            <select id="adjustSelect" class="w-full" onchange="renderAdjustGrid()">
+              ${parkingLots.map((lot,i) => `<option value="${i}">${lot.name} (${lot.rows}×${lot.cols})</option>`).join('')}
+            </select>
+          </div>
+        </div>
+      </div>
+      <div id="adjustGridArea"></div>
+    `;
+    lucide.createIcons();
+    renderAdjustGrid();
+  }
+
+  function renderAdjustGrid() {
+    const idx = parseInt(document.getElementById('adjustSelect').value);
+    const lot = parkingLots[idx];
+    const area = document.getElementById('adjustGridArea');
+    area.innerHTML = `
+      <div class="card p-6">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+          <h3 class="font-bold text-white text-lg">${lot.name}</h3>
+          <div class="flex gap-4 text-xs">
+            <span class="flex items-center gap-2"><span class="legend-dot bg-green-600"></span> Available</span>
+            <span class="flex items-center gap-2"><span class="legend-dot bg-red-600"></span> Occupied</span>
+            <span class="flex items-center gap-2"><span class="legend-dot bg-neutral-600 border-2 border-dashed border-neutral-500" style="border-radius:4px"></span> Unavailable</span>
+          </div>
+        </div>
+        <p class="text-slate-400 text-sm mb-4">Click an <strong>available</strong> slot to mark it unavailable, or click an <strong>unavailable</strong> slot to revert it.</p>
+        <div id="adjustGrid" class="grid gap-2 mb-4" style="grid-template-columns: repeat(${lot.cols}, minmax(36px, 1fr));"></div>
+        <div id="reasonArea" style="display:none" class="mt-4 p-4 rounded-xl bg-slate-800/50">
+          <label for="reasonInput" class="block text-sm font-medium text-slate-300 mb-2">Reason for marking unavailable</label>
+          <div class="flex gap-3">
+            <input id="reasonInput" type="text" placeholder="e.g. Maintenance, Reserved..." class="flex-1">
+            <button class="btn-primary" onclick="confirmUnavailable()">Confirm</button>
+            <button class="btn-secondary" onclick="cancelUnavailable()">Cancel</button>
+          </div>
+        </div>
+      </div>
+    `;
+    const grid = document.getElementById('adjustGrid');
+    lot.slots.forEach((status, i) => {
+      const div = document.createElement('div');
+      div.className = `parking-slot ${status === 'available' ? 'slot-available' : status === 'occupied' ? 'slot-occupied' : 'slot-unavailable'}`;
+      div.style.height = '36px';
+      div.textContent = i + 1;
+      div.title = status === 'unavailable' ? `Unavailable: ${lot.reasons?.[i] || 'No reason'}` : status;
+      if (status === 'available') {
+        div.style.cursor = 'pointer';
+        div.onclick = () => startMarkUnavailable(idx, i);
+      } else if (status === 'unavailable') {
+        div.style.cursor = 'pointer';
+        div.onclick = () => revertSlot(idx, i);
+      }
+      grid.appendChild(div);
+    });
+  }
+
+  let pendingUnavailable = null;
+  function startMarkUnavailable(lotIdx, slotIdx) {
+    pendingUnavailable = { lotIdx, slotIdx };
+    document.getElementById('reasonArea').style.display = 'block';
+    document.getElementById('reasonInput').value = '';
+    document.getElementById('reasonInput').focus();
+  }
+  function cancelUnavailable() {
+    pendingUnavailable = null;
+    document.getElementById('reasonArea').style.display = 'none';
+  }
+  function confirmUnavailable() {
+    if (!pendingUnavailable) return;
+    const { lotIdx, slotIdx } = pendingUnavailable;
+    const reason = document.getElementById('reasonInput').value.trim() || 'Unspecified';
+    parkingLots[lotIdx].slots[slotIdx] = 'unavailable';
+    if (!parkingLots[lotIdx].reasons) parkingLots[lotIdx].reasons = {};
+    parkingLots[lotIdx].reasons[slotIdx] = reason;
+    pendingUnavailable = null;
+    showToast(`Slot ${slotIdx + 1} marked unavailable: ${reason}`);
+    renderAdjustGrid();
+  }
+  function revertSlot(lotIdx, slotIdx) {
+    parkingLots[lotIdx].slots[slotIdx] = 'available';
+    if (parkingLots[lotIdx].reasons) delete parkingLots[lotIdx].reasons[slotIdx];
+    showToast(`Slot ${slotIdx + 1} reverted to available`);
+    renderAdjustGrid();
+  }
+
+  // ========== VIEW PARKING LOT ==========
+  function renderViewLot() {
+    const main = document.getElementById('mainContent');
+    if (!parkingLots.length) {
+      main.innerHTML = `
+        <h2 class="text-2xl font-bold text-white mb-1">View Parking Lot</h2>
+        <p class="text-slate-400 mb-8">Bird's eye view of all parking areas</p>
+        <div class="card p-8 text-center">
+          <i data-lucide="info" class="w-12 h-12 text-slate-500 mx-auto mb-4"></i>
+          <p class="text-slate-400">No parking lots available yet.</p>
+        </div>`;
+      lucide.createIcons();
+      return;
+    }
+    main.innerHTML = `
+      <h2 class="text-2xl font-bold text-white mb-1">View Parking Lot</h2>
+      <p class="text-slate-400 mb-8">Bird's eye view — <span class="text-green-400">green</span> = open, <span class="text-red-400">red</span> = occupied</p>
+      <div class="flex flex-wrap gap-4 mb-6">
+        ${parkingLots.map((lot, i) => {
+          const total = lot.slots.length;
+          const occ = lot.slots.filter(s => s === 'occupied').length;
+          const avail = lot.slots.filter(s => s === 'available').length;
+          const unav = lot.slots.filter(s => s === 'unavailable').length;
+          return `
+          <div class="card p-4 flex-1 min-w-[200px]">
+            <div class="text-sm text-slate-400 mb-1">${lot.name}</div>
+            <div class="text-2xl font-bold text-white mono">${avail}/${total}</div>
+            <div class="text-xs text-slate-500">available · ${occ} occupied · ${unav} blocked</div>
+          </div>`;
+        }).join('')}
+      </div>
+      <div id="viewLotCards"></div>
+    `;
+    const container = document.getElementById('viewLotCards');
+    parkingLots.forEach((lot, idx) => {
+      const card = document.createElement('div');
+      card.className = 'card p-6 mb-6';
+      card.innerHTML = `
+        <h3 class="font-bold text-white text-lg mb-4">${lot.name} <span class="text-sm text-slate-400 font-normal mono">${lot.rows}×${lot.cols}</span></h3>
+        <div class="grid gap-2" style="grid-template-columns: repeat(${lot.cols}, minmax(32px, 1fr));">
+          ${lot.slots.map((s, i) => `
+            <div class="parking-slot ${s === 'available' ? 'slot-available' : s === 'occupied' ? 'slot-occupied' : 'slot-unavailable'}" style="height:32px;" title="${s === 'unavailable' ? 'Unavailable: ' + (lot.reasons?.[i] || '') : s}">${i+1}</div>
+          `).join('')}
+        </div>
+        <div class="flex gap-4 text-xs mt-4">
+          <span class="flex items-center gap-2"><span class="legend-dot bg-green-600"></span> Available</span>
+          <span class="flex items-center gap-2"><span class="legend-dot bg-red-600"></span> Occupied</span>
+          <span class="flex items-center gap-2"><span class="legend-dot bg-neutral-600 border-2 border-dashed border-neutral-500" style="border-radius:4px"></span> Unavailable</span>
+        </div>
+      `;
+      container.appendChild(card);
+    });
+    lucide.createIcons();
+  }
+
+  // ========== VIEW SECURITY DETAIL ==========
+  function renderViewSecurity() {
+    generateSecurityData();
+    const main = document.getElementById('mainContent');
+    const active = securityPersonnel.filter(p => p.active);
+    const inactive = securityPersonnel.filter(p => !p.active);
+    main.innerHTML = `
+      <h2 class="text-2xl font-bold text-white mb-1">Security Detail</h2>
+      <p class="text-slate-400 mb-6">Personnel overview, shift timings, and timetable</p>
+
+      <!-- Search -->
+      <div class="card p-4 mb-6 flex gap-3 items-center max-w-lg">
+        <i data-lucide="search" class="w-5 h-5 text-slate-400"></i>
+        <input id="secSearch" type="text" placeholder="Search by name, shift, or lot..." class="flex-1 bg-transparent border-none p-0 focus:ring-0" oninput="filterSecurity()">
+      </div>
+
+      <!-- Summary cards -->
+      <div class="flex flex-wrap gap-4 mb-6">
+        <div class="card p-4 flex-1 min-w-[160px]">
+          <div class="text-sm text-slate-400">Total Personnel</div>
+          <div class="text-2xl font-bold text-white mono">${securityPersonnel.length}</div>
+        </div>
+        <div class="card p-4 flex-1 min-w-[160px]">
+          <div class="text-sm text-slate-400">Active Duty</div>
+          <div class="text-2xl font-bold text-green-400 mono">${active.length}</div>
+        </div>
+        <div class="card p-4 flex-1 min-w-[160px]">
+          <div class="text-sm text-slate-400">Off Duty</div>
+          <div class="text-2xl font-bold text-amber-400 mono">${inactive.length}</div>
+        </div>
+      </div>
+
+      <!-- Active -->
+      <div class="card p-6 mb-6">
+        <h3 class="font-bold text-white text-lg mb-4 flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-green-500"></span> Active Duty
+        </h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm" id="activeTable">
+            <thead><tr class="text-left text-slate-400 border-b border-white/5">
+              <th class="pb-3 pr-4">ID</th><th class="pb-3 pr-4">Name</th><th class="pb-3 pr-4">Shift</th><th class="pb-3">Assigned Lot</th>
+            </tr></thead>
+            <tbody id="activeBody">
+              ${active.map(p => `<tr class="border-b border-white/5"><td class="py-3 pr-4 mono text-slate-500">${p.id}</td><td class="py-3 pr-4 text-white font-medium">${p.name}</td><td class="py-3 pr-4 mono">${p.shift}</td><td class="py-3">${p.assignedLot}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Inactive -->
+      <div class="card p-6 mb-6">
+        <h3 class="font-bold text-white text-lg mb-4 flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-amber-500"></span> Off Duty
+        </h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead><tr class="text-left text-slate-400 border-b border-white/5">
+              <th class="pb-3 pr-4">ID</th><th class="pb-3 pr-4">Name</th><th class="pb-3 pr-4">Next Shift</th><th class="pb-3">Assigned Lot</th>
+            </tr></thead>
+            <tbody id="inactiveBody">
+              ${inactive.map(p => `<tr class="border-b border-white/5"><td class="py-3 pr-4 mono text-slate-500">${p.id}</td><td class="py-3 pr-4 text-white font-medium">${p.name}</td><td class="py-3 pr-4 mono">${p.shift}</td><td class="py-3">${p.assignedLot}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Timetable -->
+      <div class="card p-6">
+        <h3 class="font-bold text-white text-lg mb-4">Overall Timetable</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead><tr class="text-left text-slate-400 border-b border-white/5">
+              <th class="pb-3 pr-4">Shift</th><th class="pb-3 pr-4">Time</th><th class="pb-3 pr-4">Personnel</th><th class="pb-3">Count</th>
+            </tr></thead>
+            <tbody>
+              ${['06:00 - 14:00','14:00 - 22:00','22:00 - 06:00'].map((shift, si) => {
+                const ppl = securityPersonnel.filter(p => p.shift === shift);
+                return `<tr class="border-b border-white/5">
+                  <td class="py-3 pr-4 font-medium text-white">${['Morning','Afternoon','Night'][si]}</td>
+                  <td class="py-3 pr-4 mono">${shift}</td>
+                  <td class="py-3 pr-4">${ppl.map(p => p.name).join(', ') || '—'}</td>
+                  <td class="py-3 mono font-bold">${ppl.length}</td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    lucide.createIcons();
+  }
+
+  function filterSecurity() {
+    const q = document.getElementById('secSearch').value.toLowerCase();
+    const filter = (tbody) => {
+      if (!tbody) return;
+      [...tbody.children].forEach(tr => {
+        const text = tr.textContent.toLowerCase();
+        tr.style.display = text.includes(q) ? '' : 'none';
+      });
+    };
+    filter(document.getElementById('activeBody'));
+    filter(document.getElementById('inactiveBody'));
+  }
+
+  // ========== TOAST ==========
+  function showToast(msg) {
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.innerHTML = `<i data-lucide="check-circle" class="w-5 h-5 text-green-400"></i><span>${msg}</span>`;
+    document.getElementById('toastContainer').appendChild(t);
+    lucide.createIcons();
+    setTimeout(() => t.remove(), 3000);
+  }
+
+  // ========== ELEMENT SDK ==========
+  const defaultConfig = {
+    app_title: 'Parking Management System',
+    background_color: '#0b1120',
+    surface_color: '#1e293b',
+    text_color: '#e2e8f0',
+    primary_action_color: '#2563eb',
+    secondary_action_color: '#475569',
+    font_family: 'DM Sans',
+    font_size: 16
+  };
+
+  function applyConfig(config) {
+    const c = { ...defaultConfig, ...config };
+    document.body.style.backgroundColor = c.background_color;
+    document.body.style.color = c.text_color;
+    document.body.style.fontFamily = `${c.font_family}, sans-serif`;
+
+    const loginTitle = document.getElementById('loginTitle');
+    if (loginTitle) loginTitle.textContent = c.app_title;
+    const sideTitle = document.getElementById('sidebarTitle');
+    if (sideTitle) sideTitle.textContent = c.app_title.length > 16 ? c.app_title.substring(0,16) + '…' : c.app_title;
+
+    // Surface color
+    document.querySelectorAll('.card').forEach(el => { el.style.backgroundColor = c.surface_color; });
+    const aside = document.querySelector('aside');
+    if (aside) aside.style.backgroundColor = c.surface_color;
+
+    // Primary action
+    document.querySelectorAll('.btn-primary').forEach(el => { el.style.backgroundColor = c.primary_action_color; });
+    document.querySelectorAll('.sidebar-item.active').forEach(el => { el.style.backgroundColor = c.primary_action_color; });
+
+    // Font size
+    const base = c.font_size || 16;
+    document.querySelectorAll('h2').forEach(el => { el.style.fontSize = `${base * 1.5}px`; });
+    document.querySelectorAll('h3').forEach(el => { el.style.fontSize = `${base * 1.15}px`; });
+    document.querySelectorAll('p, td, span, label').forEach(el => { el.style.fontSize = `${base}px`; });
+  }
+
+  window.elementSdk.init({
+    defaultConfig,
+    onConfigChange: async (config) => applyConfig(config),
+    mapToCapabilities: (config) => ({
+      recolorables: [
+        { get: () => config.background_color || defaultConfig.background_color, set: (v) => { config.background_color = v; window.elementSdk.setConfig({ background_color: v }); } },
+        { get: () => config.surface_color || defaultConfig.surface_color, set: (v) => { config.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); } },
+        { get: () => config.text_color || defaultConfig.text_color, set: (v) => { config.text_color = v; window.elementSdk.setConfig({ text_color: v }); } },
+        { get: () => config.primary_action_color || defaultConfig.primary_action_color, set: (v) => { config.primary_action_color = v; window.elementSdk.setConfig({ primary_action_color: v }); } },
+        { get: () => config.secondary_action_color || defaultConfig.secondary_action_color, set: (v) => { config.secondary_action_color = v; window.elementSdk.setConfig({ secondary_action_color: v }); } },
+      ],
+      borderables: [],
+      fontEditable: {
+        get: () => config.font_family || defaultConfig.font_family,
+        set: (v) => { config.font_family = v; window.elementSdk.setConfig({ font_family: v }); }
+      },
+      fontSizeable: {
+        get: () => config.font_size || defaultConfig.font_size,
+        set: (v) => { config.font_size = v; window.elementSdk.setConfig({ font_size: v }); }
+      }
+    }),
+    mapToEditPanelValues: (config) => new Map([
+      ['app_title', config.app_title || defaultConfig.app_title]
+    ])
+  });
+
+  // Init icons
+  lucide.createIcons();
+</script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9e81c14782d5bcff',t:'MTc3NTQ4ODYwMC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
