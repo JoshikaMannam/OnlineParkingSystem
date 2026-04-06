@@ -9,6 +9,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/parking")
+@CrossOrigin
 public class ParkingController {
 
     @Autowired
@@ -24,6 +25,15 @@ public class ParkingController {
         return service.getAllSlots();
     }
 
+    @PutMapping("/slot/{id}")
+    public ParkingSlot update(
+            @PathVariable Long id,
+            @RequestParam boolean occupied,
+            @RequestParam String vehicleNumber
+    ) {
+        return service.updateStatus(id, occupied, vehicleNumber);
+    }
+
     @GetMapping("/available")
     public List<ParkingSlot> available() {
         return service.getAvailableSlots();
@@ -33,5 +43,4 @@ public class ParkingController {
     public List<ParkingSlot> occupied() {
         return service.getOccupiedSlots();
     }
-
 }
